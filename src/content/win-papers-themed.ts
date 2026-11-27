@@ -1,0 +1,930 @@
+import type { Paper } from '../types';
+
+/* Themed papers: the second reinforcement-learning stretch (12 – 16 Dec and 27 – 30 Dec 2026)
+   and the contest classics (17 – 19 Dec 2026, before the SWERC). */
+
+export const winRl1Papers: Paper[] = [
+  {
+    id: 'van-hasselt-2016',
+    title: 'Deep Reinforcement Learning with Double Q-learning',
+    authors: 'H. van Hasselt, A. Guez, D. Silver',
+    year: 2016,
+    venue: 'Proceedings of the AAAI Conference on Artificial Intelligence, 30(1); arXiv:1509.06461',
+    url: 'https://arxiv.org/abs/1509.06461',
+    field: 'Machine learning',
+    topics: ['Reinforcement learning', 'Deep learning', 'Value-based methods'],
+    readingMinutes: 25,
+    summary: `Q-learning updates its estimates towards $r + \\gamma\\max_{a'} Q(s', a')$. Because the same noisy estimates are used both to **select** the best action and to **evaluate** it, the maximum is biased upward: **overestimation**. The paper shows that this happens in practice in the DQN algorithm on Atari games, harming the quality of the policies.
+
+The fix, from van Hasselt's earlier tabular **Double Q-learning**, is to decouple selection from evaluation. **Double DQN** chooses the greedy action with the *online* network $\\theta$ and evaluates it with the *target* network $\\theta^-$: $y = r + \\gamma\\,Q\\bigl(s', \\arg\\max_{a'} Q(s', a'; \\theta);\\ \\theta^-\\bigr)$. It is a one-line change to DQN, with no extra networks, and it gives more accurate value estimates and better scores on many of the Atari games.`,
+    whyItMatters: `Double DQN became a standard component of value-based deep RL (it is one of the six ingredients of Rainbow), and the same principle, using two estimators to avoid the maximisation bias, reappears in actor–critic algorithms: TD3 and SAC take the minimum of two critics.`,
+    keyIdeas: [
+      'Max over noisy estimates is biased upwards: overestimation of action values',
+      'Selecting and evaluating the action with the same network makes it worse',
+      'Double DQN: select with the online network, evaluate with the target network',
+      'No new parameters or networks: only the target changes',
+      'More accurate Q-values and better policies on Atari, particularly where DQN overestimates badly',
+    ],
+    readingGuide: `Read Sections 2 and 3 for the Q-learning and DQN background and the equation for Double DQN, then the example in Section 3 (a simple problem where the overestimation grows with the number of actions). The Atari results at the end show the value estimates plotted against the true discounted return.`,
+    quiz: [
+      {
+        prompt: 'Why does Q-learning overestimate action values?',
+        options: [
+          'Because the discount factor is too high',
+          'Because it takes the maximum over noisy estimates, and the maximum of noisy values is on average larger than the maximum of the true values',
+          'Because rewards are always positive',
+          'Because the replay buffer is too small',
+        ],
+        correct: 1,
+        explanation: `If every action has the same true value but noisy estimates, $\\mathbb E[\\max_a \\hat Q(a)] > \\max_a \\mathbb E[\\hat Q(a)]$: the selection picks up the positive errors.`,
+      },
+      {
+        prompt: 'How does the Double DQN target differ from the DQN target?',
+        options: [
+          'It does not use a discount',
+          'The online network chooses the best next action, and the target network gives its value',
+          'It uses two replay buffers',
+          'It averages over all actions',
+        ],
+        correct: 1,
+        explanation: `$y = r + \\gamma Q(s', \\arg\\max_{a'} Q(s', a'; \\theta); \\theta^-)$: decoupling the choice from the evaluation removes most of the upward bias.`,
+      },
+      {
+        prompt: 'How many extra networks does Double DQN need compared with DQN?',
+        options: ['None: it reuses the online and target networks that DQN already has', 'One more', 'Two more', 'A separate network per action'],
+        correct: 0,
+        explanation: `That is why it is so attractive: the original DQN already maintains a slowly updated target network, which takes the role of the second estimator.`,
+      },
+      {
+        prompt: 'What is the effect of overestimation on the learned policy?',
+        options: [
+          'None, since the ranking of actions remains the same',
+          'It can harm the policy, since the overestimates are not uniform across actions and states',
+          'It always improves exploration',
+          'It only affects the speed of learning',
+        ],
+        correct: 1,
+        explanation: `Uniform bias would not change the greedy policy, but errors differ between actions, so wrongly inflated actions are chosen and the bias propagates through bootstrapping.`,
+      },
+      {
+        prompt: 'Which later methods use the same idea of two value estimators?',
+        options: [
+          'TD3 and SAC, which take the minimum of two critics',
+          'REINFORCE',
+          'Monte Carlo tree search',
+          'Behavioural cloning',
+        ],
+        correct: 0,
+        explanation: `Clipped double Q-learning in TD3 and the twin Q-networks of SAC are the same idea applied to continuous control.`,
+      },
+    ],
+  },
+  {
+    id: 'schaul-2016',
+    title: 'Prioritized Experience Replay',
+    authors: 'T. Schaul, J. Quan, I. Antonoglou, D. Silver',
+    year: 2016,
+    venue: 'International Conference on Learning Representations (ICLR 2016); arXiv:1511.05952',
+    url: 'https://arxiv.org/abs/1511.05952',
+    field: 'Machine learning',
+    topics: ['Reinforcement learning', 'Deep learning', 'Value-based methods'],
+    readingMinutes: 25,
+    summary: `DQN stores transitions in a replay buffer and samples them **uniformly** to train. But some transitions teach more than others: those where the agent was most "surprised". The paper proposes sampling transitions with a probability that depends on their **priority**, the magnitude of the temporal-difference error $|\\delta_i|$, with a small constant added so that no transition has zero probability.
+
+Prioritised replay introduces a **bias**, since the sampled distribution differs from the one the estimates should follow. It is corrected with **importance-sampling weights** $w_i = \\bigl(\\tfrac{1}{N\\,P(i)}\\bigr)^\\beta$, normalised by their maximum, with $\\beta$ annealed to 1 during training. Two variants are studied: *proportional* priority $p_i = |\\delta_i| + \\epsilon$, and *rank-based* priority $p_i = 1/\\mathrm{rank}(i)$. The probability is $P(i) = p_i^\\alpha/\\sum_k p_k^\\alpha$, where $\\alpha$ interpolates between uniform sampling ($\\alpha = 0$) and greedy prioritisation. A **sum tree** makes sampling and updating cost $O(\\log N)$. Prioritised DQN learns faster and improved on the original on most of the 49 Atari games.`,
+    whyItMatters: `Prioritised replay is another ingredient of Rainbow and of many off-policy algorithms, and the same principle, focus on the data from which the model learns most, appears in curriculum learning, hard-example mining and active learning.`,
+    keyIdeas: [
+      'Replay transitions in proportion to their TD error: surprising transitions are replayed more often',
+      'Sampling probability P(i) = p_i^α / Σ p_k^α, with α = 0 giving uniform replay',
+      'New transitions get the maximum priority so that all are replayed at least once',
+      'Importance-sampling weights (1/(N·P(i)))^β correct the bias, with β annealed towards 1',
+      'A sum tree gives O(log N) sampling and priority updates',
+    ],
+    readingGuide: `Read Section 3: the two prioritisation schemes, the implementation with a sum tree, and the bias correction. Algorithm 1 gives the complete pseudocode. Then browse the Atari results, comparing the learning curves with uniform replay.`,
+    quiz: [
+      {
+        prompt: 'What is used as the priority of a transition in the proportional variant?',
+        options: [
+          'The reward received',
+          'The absolute value of its temporal-difference error, plus a small constant',
+          'The age of the transition',
+          'The number of times it has been sampled',
+        ],
+        correct: 1,
+        explanation: `A large $|\\delta|$ means the network predicted that transition badly, so there is a lot to learn from it. The small constant $\\epsilon$ ensures every transition keeps a non-zero probability.`,
+      },
+      {
+        prompt: 'Why are importance-sampling weights needed?',
+        options: [
+          'To compress the replay buffer',
+          'Non-uniform sampling changes the distribution of the updates and biases the estimates; the weights correct this',
+          'To make the learning rate adaptive',
+          'To reduce the number of transitions',
+        ],
+        correct: 1,
+        explanation: `Weights $w_i = (1/(N P(i)))^\\beta$ downscale the updates of transitions that were over-sampled. Annealing $\\beta$ to 1 makes the correction complete towards the end of training, when unbiasedness matters most.`,
+      },
+      {
+        prompt: 'What does the exponent $\\alpha$ control?',
+        options: [
+          'The discount factor',
+          'How much prioritisation is used: $\\alpha = 0$ is uniform sampling, larger values prioritise more strongly',
+          'The size of the buffer',
+          'The learning rate',
+        ],
+        correct: 1,
+        explanation: `$P(i) \\propto p_i^\\alpha$ interpolates between uniform and greedy sampling. Greedy prioritisation would replay the same few high-error transitions too often and lose diversity.`,
+      },
+      {
+        prompt: 'What data structure enables efficient sampling in proportion to the priorities?',
+        options: ['A sum tree (a binary tree storing the sum of the priorities of its leaves)', 'A hash table', 'A linked list', 'A stack'],
+        correct: 0,
+        explanation: `Sampling draws a random number in $[0, \\text{total}]$ and descends the tree choosing the child by the partial sums, in $O(\\log N)$; updating a priority updates the sums on the path to the root.`,
+      },
+      {
+        prompt: 'What priority is given to a brand-new transition?',
+        options: [
+          'The smallest one',
+          'The maximum priority seen so far, so that every transition is replayed at least once',
+          'Zero',
+          'A random one',
+        ],
+        correct: 1,
+        explanation: `The TD error of a new transition is not known until it has been used for a first update, so giving it the maximum priority guarantees that it is sampled soon.`,
+      },
+    ],
+  },
+  {
+    id: 'schulman-2015',
+    title: 'Trust Region Policy Optimization',
+    authors: 'J. Schulman, S. Levine, P. Abbeel, M. I. Jordan, P. Moritz',
+    year: 2015,
+    venue: 'International Conference on Machine Learning (ICML), PMLR 37, 1889–1897',
+    url: 'https://arxiv.org/abs/1502.05477',
+    field: 'Machine learning',
+    topics: ['Reinforcement learning', 'Optimisation', 'Policy gradients'],
+    readingMinutes: 45,
+    summary: `Policy-gradient methods are sensitive to the step size: too small and learning is slow, too large and a single update can destroy the policy, from which the data for the next update then come. TRPO controls the size of each update in terms of the **change of the policy**, not of the parameters.
+
+Starting from a result of Kakade and Langford, the authors show that maximising a **surrogate objective** $L(\\theta) = \\mathbb E\\bigl[\\tfrac{\\pi_\\theta(a\\mid s)}{\\pi_{\\theta_\\text{old}}(a\\mid s)} A_{\\theta_\\text{old}}(s,a)\\bigr]$ minus a penalty proportional to the maximum KL divergence between the old and new policies gives a **monotonic improvement** guarantee. In practice it solves $\\max_\\theta L(\\theta)$ subject to a constraint on the **average KL divergence** $\\bar D_{KL}(\\theta_\\text{old}, \\theta) \\le \\delta$, using a conjugate-gradient step based on the Fisher information matrix and a line search. TRPO learned control policies for simulated robots (swimming, hopping, walking) and Atari games with generic neural-network policies.`,
+    whyItMatters: `TRPO made policy-gradient methods reliable on hard control tasks and established the principle of constraining how far the policy moves. Its theory and its practical issues (complicated second-order machinery) motivated PPO, its simpler cousin used in RLHF for language models.`,
+    keyIdeas: [
+      'Surrogate objective based on importance ratios and advantages of the old policy',
+      'Monotonic improvement bound with a KL-divergence penalty',
+      'Practical version: maximise the surrogate subject to a constraint on the mean KL divergence',
+      'Natural-gradient direction computed by conjugate gradient, then a backtracking line search',
+      'Works with general nonlinear policies, from simulated locomotion to Atari',
+    ],
+    readingGuide: `Read the introduction and Section 3 (the monotonic improvement guarantee), skipping the proof details at first, then Sections 5 and 6 on the sample-based estimation (the single-path and vine variants) and the practical algorithm. Compare with PPO, which replaces the constraint with a clipped objective.`,
+    quiz: [
+      {
+        prompt: 'What problem of vanilla policy gradient does TRPO address?',
+        options: [
+          'The policy cannot be represented by a neural network',
+          'The sensitivity to the step size: a too-large update can ruin the policy and the data collected with it',
+          'The impossibility of using rewards',
+          'The lack of exploration',
+        ],
+        correct: 1,
+        explanation: `In RL the data distribution depends on the current policy, so a bad update harms the subsequent data too, and recovery can be difficult.`,
+      },
+      {
+        prompt: 'What constraint does the practical TRPO algorithm impose on each update?',
+        options: [
+          'A bound on the norm of the parameter change',
+          'A bound on the average KL divergence between the old and the new policy',
+          'A bound on the reward',
+          'A bound on the value function',
+        ],
+        correct: 1,
+        explanation: `The trust region is defined in the space of policies, $\\bar D_{KL}(\\pi_{\\text{old}}\\|\\pi_\\theta) \\le \\delta$, which is invariant to how the policy is parametrised.`,
+      },
+      {
+        prompt: 'What is guaranteed by the theory behind TRPO?',
+        options: [
+          'The global optimum is found in one step',
+          'Maximising the surrogate with a KL penalty guarantees that the true performance does not decrease (monotonic improvement)',
+          'The variance of the gradient is zero',
+          'The policy becomes deterministic',
+        ],
+        correct: 1,
+        explanation: `The surrogate is a local approximation of the performance, with an error bounded by a term proportional to the KL divergence. Penalising it gives a lower bound that is maximised.`,
+      },
+      {
+        prompt: 'How is the constrained problem solved in practice?',
+        options: [
+          'By random search',
+          'With a natural-gradient-like direction obtained using conjugate gradient (Fisher-vector products), followed by a line search that checks the constraint and the improvement',
+          'By solving a linear program',
+          'By grid search over learning rates',
+        ],
+        correct: 1,
+        explanation: `The conjugate-gradient method avoids forming the Fisher matrix explicitly, and the line search makes sure the final step satisfies the KL constraint and actually improves the surrogate.`,
+      },
+      {
+        prompt: 'Which algorithm was designed as a simpler alternative to TRPO?',
+        options: ['DQN', 'PPO, with a clipped surrogate objective', 'SARSA', 'A3C'],
+        correct: 1,
+        explanation: `PPO keeps the idea of limiting policy change but uses a first-order method and a clipped probability ratio, so that it is much easier to implement and scales to large models.`,
+      },
+    ],
+  },
+  {
+    id: 'schulman-2016',
+    title: 'High-Dimensional Continuous Control Using Generalized Advantage Estimation',
+    authors: 'J. Schulman, P. Moritz, S. Levine, M. I. Jordan, P. Abbeel',
+    year: 2016,
+    venue: 'International Conference on Learning Representations (ICLR 2016); arXiv:1506.02438',
+    url: 'https://arxiv.org/abs/1506.02438',
+    field: 'Machine learning',
+    topics: ['Reinforcement learning', 'Policy gradients', 'Optimisation'],
+    readingMinutes: 35,
+    summary: `A policy-gradient estimator multiplies $\\nabla\\log\\pi(a_t\\mid s_t)$ by an estimate of the **advantage** $A(s_t, a_t)$. Using the empirical return is unbiased but very noisy, while using a value function is less noisy but biased. The paper introduces **generalised advantage estimation (GAE)**, an exponentially weighted average of $k$-step advantage estimates:
+$$\\hat A_t^{\\mathrm{GAE}(\\gamma,\\lambda)} = \\sum_{l\\ge0}(\\gamma\\lambda)^l\\,\\delta_{t+l},\\qquad \\delta_t = r_t + \\gamma V(s_{t+1}) - V(s_t).$$
+
+The parameter $\\lambda\\in[0,1]$ trades **bias against variance**: $\\lambda = 0$ gives the one-step TD error and $\\lambda = 1$ the Monte Carlo advantage. The value function is itself learned by a trust-region method, and combined with TRPO, GAE learned difficult 3D locomotion behaviours (a biped and a quadruped learning to run and to stand up) from raw state, with generic neural-network policies.`,
+    whyItMatters: `GAE is used in nearly all modern policy-gradient implementations, notably PPO, including the RLHF stage of large language models. It gave practitioners a single, intuitive knob ($\\lambda$) to tune the bias–variance trade-off, with typical values around 0.95.`,
+    keyIdeas: [
+      'Advantage estimate A_t = Σ (γλ)^l δ_{t+l}, an exponentially weighted sum of TD errors',
+      'λ = 0: low variance, high bias (one-step TD); λ = 1: unbiased, high variance (Monte Carlo)',
+      'Computed efficiently backwards in time with a single pass over the trajectory',
+      'The value function is learned with a trust-region regression on empirical returns',
+      'Combined with TRPO, it learns 3D bipedal and quadrupedal locomotion',
+    ],
+    readingGuide: `Read Sections 2 to 4: the definition of the estimator, its interpretation as reward shaping with the value function, and the discussion of the two parameters $\\gamma$ and $\\lambda$. The programming problem of this week implements exactly the backward recursion $A_t = \\delta_t + \\gamma\\lambda A_{t+1}$.`,
+    quiz: [
+      {
+        prompt: 'What does the parameter $\\lambda$ in GAE control?',
+        options: [
+          'The learning rate',
+          'The bias–variance trade-off of the advantage estimate',
+          'The size of the replay buffer',
+          'The entropy of the policy',
+        ],
+        correct: 1,
+        explanation: `With $\\lambda$ near 0 the estimate relies on the value function (biased if it is inaccurate, but low variance); with $\\lambda$ near 1 it uses long sums of rewards (unbiased but noisy).`,
+      },
+      {
+        prompt: 'Which advantage estimates are the extreme cases $\\lambda = 0$ and $\\lambda = 1$?',
+        options: [
+          'The one-step TD error $\\delta_t$ and the discounted Monte Carlo return minus the baseline',
+          'Both are the same',
+          'The reward and the value',
+          'Zero and infinity',
+        ],
+        correct: 0,
+        explanation: `For $\\lambda = 0$, $\\hat A_t = \\delta_t = r_t + \\gamma V(s_{t+1}) - V(s_t)$; for $\\lambda = 1$, $\\hat A_t = \\sum_l \\gamma^l r_{t+l} - V(s_t)$.`,
+      },
+      {
+        prompt: 'How can GAE be computed efficiently over a batch of trajectories?',
+        options: [
+          'By a nested loop over all pairs of time steps',
+          'With the backward recursion $\\hat A_t = \\delta_t + \\gamma\\lambda\\hat A_{t+1}$, in a single pass from the end of the trajectory',
+          'By solving a linear system',
+          'By sampling',
+        ],
+        correct: 1,
+        explanation: `The exponentially weighted sum satisfies this recursion, so all the advantages are obtained in linear time, with the value at episode ends handled by cutting the recursion.`,
+      },
+      {
+        prompt: 'What role does the value function play in GAE?',
+        options: [
+          'It chooses the actions',
+          'It is the baseline that reduces variance and allows bootstrapping through the TD errors $\\delta_t$',
+          'It replaces the policy',
+          'It is not used',
+        ],
+        correct: 1,
+        explanation: `The TD error uses $V$ to estimate what happens after the next step, which keeps variance low; its inaccuracy is the source of the bias controlled by $\\lambda$.`,
+      },
+      {
+        prompt: 'What kind of tasks were solved in the paper\'s experiments?',
+        options: [
+          'Board games',
+          'Simulated high-dimensional continuous control, such as 3D bipedal and quadrupedal locomotion',
+          'Machine translation',
+          'Image classification',
+        ],
+        correct: 1,
+        explanation: `The combination of GAE and trust-region optimisation learned to make a simulated humanoid-like biped run, and a quadruped stand up, with no prior knowledge of the task.`,
+      },
+    ],
+  },
+  {
+    id: 'haarnoja-2018',
+    title: 'Soft Actor-Critic: Off-Policy Maximum Entropy Deep Reinforcement Learning with a Stochastic Actor',
+    authors: 'T. Haarnoja, A. Zhou, P. Abbeel, S. Levine',
+    year: 2018,
+    venue: 'International Conference on Machine Learning (ICML), PMLR 80, 1861–1870',
+    url: 'https://arxiv.org/abs/1801.01290',
+    field: 'Machine learning',
+    topics: ['Reinforcement learning', 'Policy gradients', 'Continuous control'],
+    readingMinutes: 40,
+    summary: `Deep RL for continuous control faces two difficulties: sample inefficiency (on-policy methods discard data) and brittleness to hyperparameters (off-policy methods like DDPG). **Soft Actor-Critic (SAC)** is an off-policy actor–critic algorithm based on the **maximum entropy** framework: the agent maximises the expected return **plus the entropy of its policy**,
+$$J(\\pi) = \\sum_t \\mathbb E\\bigl[r(s_t, a_t) + \\alpha\\,\\mathcal H(\\pi(\\cdot\\mid s_t))\\bigr].$$
+
+The entropy bonus encourages **exploration** and keeps the policy from collapsing onto one mode, and makes it robust. SAC learns a stochastic Gaussian actor, **two Q-functions** (using the smaller of the two to counter overestimation) and a soft value function, alternating policy evaluation with an improvement step that moves the policy towards the exponential of the Q-function. Training from a replay buffer makes it sample efficient, and on continuous-control benchmarks it matches or surpasses DDPG, PPO and TD3 while being stable across random seeds.`,
+    whyItMatters: `SAC became one of the default algorithms for continuous control and robotics, including learning to walk on real quadruped robots in a couple of hours. Later versions learn the temperature $\\alpha$ automatically. The maximum-entropy view also links RL to probabilistic inference and underlies much current work on diverse behaviour.`,
+    keyIdeas: [
+      'Maximum-entropy objective: reward plus α times the policy entropy',
+      'Off-policy training from a replay buffer for sample efficiency',
+      'Stochastic actor (squashed Gaussian), optimised to match the soft Q-function',
+      'Two Q-networks with the minimum used in the target, against overestimation',
+      'The temperature α sets the balance between exploration and exploitation (later learned automatically)',
+    ],
+    readingGuide: `Read the sections on the maximum-entropy objective, on soft policy iteration and on the practical algorithm, then the benchmark comparisons. The follow-up paper "Soft Actor-Critic Algorithms and Applications" introduces the automatic tuning of the temperature.`,
+    quiz: [
+      {
+        prompt: 'What does the maximum-entropy objective add to the standard return?',
+        options: [
+          'A penalty for the length of the episode',
+          'A bonus proportional to the entropy of the policy at each visited state',
+          'A discount on the rewards',
+          'A constraint on the value function',
+        ],
+        correct: 1,
+        explanation: `The agent is rewarded for acting as randomly as possible while still succeeding, which encourages exploration and captures several near-optimal behaviours.`,
+      },
+      {
+        prompt: 'Why does SAC learn two Q-functions?',
+        options: [
+          'To handle two actions',
+          'The minimum of the two estimates is used in the target to reduce the overestimation bias of value learning',
+          'To double the training speed',
+          'To represent two policies',
+        ],
+        correct: 1,
+        explanation: `As in Double Q-learning and TD3, using the smaller of two independently trained critics curbs the positive bias that maximisation introduces.`,
+      },
+      {
+        prompt: 'What is the advantage of being off-policy?',
+        options: [
+          'It needs no rewards',
+          'It can reuse past experience from a replay buffer, making it much more sample-efficient than on-policy methods',
+          'It does not need a critic',
+          'It works only in discrete action spaces',
+        ],
+        correct: 1,
+        explanation: `On-policy methods such as PPO use each batch once. SAC samples old transitions repeatedly, which matters when collecting data (robots, simulators) is expensive.`,
+      },
+      {
+        prompt: 'What does the temperature parameter $\\alpha$ do?',
+        options: [
+          'It sets the discount factor',
+          'It weights the entropy term against the reward: high values give more random policies',
+          'It controls the size of the networks',
+          'It sets the batch size',
+        ],
+        correct: 1,
+        explanation: `A large $\\alpha$ favours exploration and stochasticity, a small one makes the objective close to the standard return. The best value depends on the reward scale, so it is later tuned automatically.`,
+      },
+      {
+        prompt: 'What type of policy does SAC use?',
+        options: [
+          'A deterministic policy',
+          'A stochastic policy, typically Gaussian with the actions squashed by tanh',
+          'A tabular policy',
+          'A random policy that is never updated',
+        ],
+        correct: 1,
+        explanation: `A stochastic actor is needed for the entropy term to be meaningful, and it is trained by gradients through the reparameterised sample, as in a VAE.`,
+      },
+    ],
+  },
+];
+
+export const winSwercPapers: Paper[] = [
+  {
+    id: 'knuth-1977',
+    title: 'Fast Pattern Matching in Strings',
+    authors: 'D. E. Knuth, J. H. Morris Jr., V. R. Pratt',
+    year: 1977,
+    venue: 'SIAM Journal on Computing, 6(2), 323–350',
+    url: 'https://epubs.siam.org/doi/10.1137/0206024',
+    field: 'Algorithms',
+    topics: ['Algorithms', 'Strings', 'Foundations'],
+    readingMinutes: 40,
+    summary: `The pattern-matching problem asks whether a string $p$ (the pattern, of length $m$) occurs in a text $t$ (of length $n$). The naive method compares the pattern at every position and, after a mismatch, goes back in the text, costing $O(nm)$. Knuth, Morris and Pratt show how to find all occurrences in time $O(n + m)$ by **never moving backwards in the text**.
+
+The key is to analyse the pattern alone: after a mismatch at position $j$ in the pattern, the text characters already matched are a known prefix of the pattern, so the next position to try is determined by the longest proper prefix of $p[1..j]$ that is also a suffix of it. These values form the **failure function** (the prefix function), computed in $O(m)$ by the same algorithm applied to the pattern against itself. The algorithm can also be seen as a finite automaton, and runs on-line, reading the text one character at a time.`,
+    whyItMatters: `KMP is the standard example of how preprocessing and amortised analysis give linear algorithms, and the prefix function is a tool of competitive programming that solves problems on periods, borders and repetitions in strings. The paper also records the story of how a theoretical result about pushdown automata (Cook) led Knuth to the algorithm, found independently by Morris.`,
+    keyIdeas: [
+      'After a mismatch, the matched part of the text is a known prefix of the pattern: no need to re-read it',
+      'The failure function gives the longest proper prefix of p[1..j] that is also a suffix',
+      'Preprocessing the pattern takes O(m); searching the text takes O(n)',
+      'Amortised argument: the text pointer never moves backwards and the pattern pointer decreases at most as often as it has increased',
+      'Equivalent to a deterministic finite automaton recognising Σ*p, built implicitly',
+    ],
+    readingGuide: `Read the first sections for the informal derivation (the fast algorithm in the text is about two pages), then the computation of the failure function, which is the same loop as the search. The later sections are about the history, the relationship with automata and some extensions.`,
+    quiz: [
+      {
+        prompt: 'What is the time complexity of the Knuth–Morris–Pratt algorithm?',
+        options: ['$O(nm)$', '$O(n + m)$', '$O(n \\log m)$', '$O(n^2)$'],
+        correct: 1,
+        explanation: `Preprocessing the pattern is $O(m)$ and scanning the text is $O(n)$: each step either advances in the text or falls back along failure links, which can happen at most as many times as the pattern pointer advanced.`,
+      },
+      {
+        prompt: 'What does the failure function of the pattern "abcabd" give at position 5 (after "abcab")?',
+        options: ['0', '1', '2', '3'],
+        correct: 2,
+        explanation: `The longest proper prefix of "abcab" that is also a suffix is "ab", of length 2. On a mismatch at the next character, matching resumes as if "ab" had been matched.`,
+      },
+      {
+        prompt: 'What is the main idea that avoids going back in the text?',
+        options: [
+          'Hashing the pattern',
+          'Using what the mismatch tells us: the text characters that matched are a known prefix of the pattern, so we know how far a shifted pattern could still match',
+          'Sorting the text',
+          'Comparing from the end of the pattern',
+        ],
+        correct: 1,
+        explanation: `The information gathered by the successful comparisons is never thrown away: the failure function summarises where the pattern can be restarted without losing a possible occurrence.`,
+      },
+      {
+        prompt: 'What is the failure function of "aaaa"?',
+        options: ['0, 0, 0, 0', '0, 1, 2, 3', '1, 1, 1, 1', '0, 1, 1, 1'],
+        correct: 1,
+        explanation: `For each prefix, the longest proper prefix which is also a suffix is "a", "aa", "aaa" respectively, so the values for the lengths 1 to 4 are 0, 1, 2, 3.`,
+      },
+      {
+        prompt: 'Which problem about a string $s$ of length $n$ is solved directly by the prefix function?',
+        options: [
+          'Finding the shortest period, which is $n - \\pi(n)$',
+          'Sorting the characters',
+          'Computing the edit distance to another string',
+          'Counting the vowels',
+        ],
+        correct: 0,
+        explanation: `A period of a string corresponds to a border, and the longest border is $\\pi(n)$. This is the same problem as the "Repeating Pattern" task of this programme.`,
+      },
+    ],
+  },
+  {
+    id: 'tarjan-1972',
+    title: 'Depth-First Search and Linear Graph Algorithms',
+    authors: 'R. E. Tarjan',
+    year: 1972,
+    venue: 'SIAM Journal on Computing, 1(2), 146–160',
+    url: 'https://epubs.siam.org/doi/10.1137/0201010',
+    field: 'Algorithms',
+    topics: ['Algorithms', 'Graphs', 'Foundations'],
+    readingMinutes: 35,
+    summary: `Tarjan shows that **depth-first search** is a remarkably powerful tool for graph problems. Classical algorithms for connectivity-related questions were thought to need more than linear time; with DFS they run in time $O(V + E)$, which is optimal. The paper gives linear-time algorithms for finding the **biconnected components** (and articulation points) of an undirected graph, and the **strongly connected components** of a directed graph.
+
+The central device is to number the vertices in the order in which they are first visited (the DFS numbering) and compute for each vertex a **lowpoint**, the lowest vertex reachable using tree edges downward and at most one back edge (or, for directed graphs, a cross or back edge to a vertex still on the stack). A vertex whose lowpoint equals its own number is the root of a component, which is then removed from a stack of visited vertices.`,
+    whyItMatters: `Tarjan's algorithms are the textbook way to find bridges, articulation points and strongly connected components, in compilers, model checkers, social-network analysis and every contest. The paper helped to establish the culture of analysing algorithms by their asymptotic complexity, and Tarjan received the Turing Award in 1986, with Hopcroft, for work on algorithms and data structures.`,
+    keyIdeas: [
+      'DFS classifies edges into tree, back, forward and cross edges, with strong structural properties',
+      'Lowpoint: the smallest DFS number reachable from a subtree with one extra non-tree edge',
+      'Articulation points and biconnected components in O(V + E)',
+      'Strongly connected components in O(V + E) with a stack and the condition low(v) = number(v)',
+      'The first demonstrations that linear time is achievable for non-trivial graph problems',
+    ],
+    readingGuide: `Read the sections on the depth-first search itself and on the strongly connected components; they are short, with a clear pseudocode in a ALGOL-like style. The biconnected-components section has the same structure with an edge stack. Implement the algorithms yourself iteratively, which is what the problems "Critical Cables" and "Mutual Reachability" of this programme ask for.`,
+    quiz: [
+      {
+        prompt: 'What is the time complexity of Tarjan\'s algorithm for strongly connected components?',
+        options: ['$O(V + E)$', '$O(V E)$', '$O(V^3)$', '$O(E \\log V)$'],
+        correct: 0,
+        explanation: `A single depth-first search visits every vertex and edge once, doing constant work for each, plus the stack operations, which are also linear in total.`,
+      },
+      {
+        prompt: 'When does a vertex $v$ become the root of a strongly connected component in the DFS?',
+        options: [
+          'When it has no children',
+          'When its lowlink equals its own DFS number: nothing in its subtree can reach a vertex discovered earlier that is still on the stack',
+          'When it is the first vertex visited',
+          'When it has the highest degree',
+        ],
+        correct: 1,
+        explanation: `At that point all vertices above $v$ on the stack are exactly those that can reach and be reached from $v$ within its subtree, so they are popped as one component.`,
+      },
+      {
+        prompt: 'What is an articulation point of an undirected graph?',
+        options: [
+          'A vertex of maximum degree',
+          'A vertex whose removal increases the number of connected components',
+          'A vertex lying on a cycle',
+          'A leaf',
+        ],
+        correct: 1,
+        explanation: `In a DFS tree, a non-root vertex $v$ is an articulation point if some child $c$ has $\\mathrm{low}(c) \\ge \\mathrm{num}(v)$, and the root is one if it has at least two children.`,
+      },
+      {
+        prompt: 'What does the lowpoint of a vertex measure?',
+        options: [
+          'Its distance from the root',
+          'The smallest DFS number that can be reached from its subtree by following tree edges and at most one back edge',
+          'The number of its neighbours',
+          'The size of its subtree',
+        ],
+        correct: 1,
+        explanation: `It summarises how far up the tree the subtree is connected to, without passing through the vertex itself, which is exactly what is needed to detect cut vertices and bridges.`,
+      },
+      {
+        prompt: 'Why do the competitive-programming implementations of these algorithms often avoid recursion?',
+        options: [
+          'Recursion is slower on all inputs',
+          'On paths with $10^5$–$10^6$ vertices the recursion depth overflows the call stack, so an explicit stack is used',
+          'Recursion is not allowed',
+          'DFS cannot be written recursively',
+        ],
+        correct: 1,
+        explanation: `The algorithm is naturally recursive, but the recursion depth equals the length of the longest DFS path, which can be the number of vertices.`,
+      },
+    ],
+  },
+  {
+    id: 'dijkstra-1959',
+    title: 'A Note on Two Problems in Connexion with Graphs',
+    authors: 'E. W. Dijkstra',
+    year: 1959,
+    venue: 'Numerische Mathematik, 1, 269–271',
+    url: 'https://link.springer.com/article/10.1007/BF01386390',
+    field: 'Algorithms',
+    topics: ['Algorithms', 'Graphs', 'Foundations'],
+    readingMinutes: 10,
+    summary: `This three-page note solves two problems on a connected graph with weighted edges. **Problem 1** is to construct the tree of minimum total length between $n$ nodes (a **minimum spanning tree**); **Problem 2** is to find the path of minimum total length between two given nodes $P$ and $Q$ (a **shortest path**).
+
+The solutions share one idea: grow a set of nodes one at a time, always adding the cheapest candidate. For the shortest path, the nodes are divided into three sets: the *finished* ones, whose distance from $P$ is known; those *adjacent* to the finished set, whose distance is only an upper bound; and the rest. At each step the adjacent node with the smallest bound moves to the finished set and its neighbours' bounds are updated. The algorithm requires non-negative lengths and, in the original form, takes time $O(n^2)$.`,
+    whyItMatters: `Dijkstra's algorithm is at the core of routing protocols (OSPF), navigation systems and countless other applications; with a binary heap it runs in $O((V + E)\\log V)$, and with Fibonacci heaps in $O(E + V\\log V)$. The paper is a model of concision. Dijkstra later recalled designing it in twenty minutes, without pencil and paper, while shopping with his fiancée in Amsterdam.`,
+    keyIdeas: [
+      'Shortest path from a source in a graph with non-negative edge lengths',
+      'Greedy choice: the unfinished node with the smallest tentative distance is already at its true distance',
+      'Relaxation: update the neighbours of the newly finished node if the new route is shorter',
+      'Original complexity O(n²); a priority queue gives O((V + E) log V)',
+      'A very similar growth process gives a minimum spanning tree (the algorithm known as Prim\'s)',
+    ],
+    readingGuide: `The note is three pages: read it entirely, comparing the two problems (Problem 1 is the minimum spanning tree). Then implement the algorithm with a binary heap, as in the problem "Distances From the Capital", and reflect on why a negative edge breaks the proof that the closest unfinished node is final.`,
+    quiz: [
+      {
+        prompt: 'What assumption does Dijkstra\'s algorithm need about the edge weights?',
+        options: ['They are integers', 'They are non-negative', 'They are all distinct', 'They are less than 1'],
+        correct: 1,
+        explanation: `The greedy step relies on the fact that any other route to the closest unfinished node would have to pass through nodes at least as far, and so cannot be shorter. A negative edge can invalidate this.`,
+      },
+      {
+        prompt: 'At each step, which node is moved to the finished set?',
+        options: [
+          'The one with the most neighbours',
+          'The unfinished node with the smallest tentative distance from the source',
+          'A random node',
+          'The node closest to the destination in a straight line',
+        ],
+        correct: 1,
+        explanation: `Its tentative distance is then guaranteed to be the true shortest distance, because every other path has to leave the finished set through a node that is at least as far.`,
+      },
+      {
+        prompt: 'What is the complexity of the original algorithm in a graph with $n$ nodes, and with a binary-heap priority queue?',
+        options: [
+          '$O(n^2)$ originally, and $O((V + E)\\log V)$ with a binary heap',
+          '$O(n)$ in both cases',
+          '$O(2^n)$ originally, polynomial with a heap',
+          '$O(n^3)$ originally, $O(n^2)$ with a heap',
+        ],
+        correct: 0,
+        explanation: `The original version scans all candidate nodes at each step, $O(n^2)$ in total. A heap makes each selection and update logarithmic, which is better for sparse graphs.`,
+      },
+      {
+        prompt: 'What is the second problem solved in the note?',
+        options: [
+          'The travelling salesman problem',
+          'Constructing a tree of minimum total length connecting all the nodes (a minimum spanning tree)',
+          'Graph colouring',
+          'Maximum flow',
+        ],
+        correct: 1,
+        explanation: `Dijkstra gives a simple algorithm for it too: repeatedly add the cheapest edge joining the tree to a node outside it. The same method was found earlier by Jarník and by Prim.`,
+      },
+      {
+        prompt: 'What happens when Dijkstra\'s algorithm is run on a graph with a negative edge?',
+        options: [
+          'It always works',
+          'It may return wrong distances, since a node can be finalised before a cheaper route through a negative edge is discovered; Bellman–Ford handles this case',
+          'It runs forever on every graph',
+          'It returns the longest path',
+        ],
+        correct: 1,
+        explanation: `The invariant that finished nodes have final distances fails. For graphs with negative edges (but no negative cycles) one uses Bellman–Ford, or Johnson's reweighting technique.`,
+      },
+    ],
+  },
+];
+
+export const winRl2Papers: Paper[] = [
+  {
+    id: 'lillicrap-2016',
+    title: 'Continuous Control with Deep Reinforcement Learning',
+    authors: 'T. P. Lillicrap, J. J. Hunt, A. Pritzel, N. Heess, T. Erez, Y. Tassa, D. Silver, D. Wierstra',
+    year: 2016,
+    venue: 'International Conference on Learning Representations (ICLR 2016); arXiv:1509.02971',
+    url: 'https://arxiv.org/abs/1509.02971',
+    field: 'Machine learning',
+    topics: ['Reinforcement learning', 'Continuous control', 'Policy gradients'],
+    readingMinutes: 30,
+    summary: `DQN handles discrete actions by taking the maximum of $Q(s, a)$ over a few actions. In continuous action spaces (torques of a robot's joints) the maximisation is itself an optimisation problem at every step. **DDPG** (Deep Deterministic Policy Gradient) adapts the ideas of DQN to continuous control through an **actor–critic** architecture based on the deterministic policy gradient theorem.
+
+An **actor** $\\mu(s\\mid\\theta^\\mu)$ outputs an action directly, and a **critic** $Q(s, a\\mid\\theta^Q)$ evaluates state–action pairs. The critic is trained with a Bellman error, the actor by following the gradient of the critic with respect to the action, $\\nabla_\\theta J \\approx \\mathbb E[\\nabla_a Q(s,a)\\,\\nabla_\\theta\\mu(s)]$. As in DQN, a **replay buffer** and **target networks** (updated softly, $\\theta' \\leftarrow \\tau\\theta + (1 - \\tau)\\theta'$ with $\\tau \\ll 1$) stabilise training; batch normalisation helps with different scales of the state, and exploration noise is added to the actions. A single set of hyperparameters solved more than 20 simulated physics tasks, some directly from pixels.`,
+    whyItMatters: `DDPG was the first successful deep-RL algorithm for high-dimensional continuous actions, and the ancestor of TD3 and SAC. Its issues, instability and sensitivity to hyperparameters, motivated those later improvements.`,
+    keyIdeas: [
+      'Deterministic actor μ(s) and critic Q(s, a), both neural networks',
+      'Policy gradient through the critic: ∇_a Q(s, a) |_{a = μ(s)} · ∇_θ μ(s)',
+      'Replay buffer for off-policy learning, as in DQN',
+      'Slowly moving target networks, updated by Polyak averaging with small τ',
+      'Exploration by adding temporally correlated noise (Ornstein–Uhlenbeck) to the action',
+    ],
+    readingGuide: `Read Section 3 (the algorithm, with Algorithm 1) and the experiments on the MuJoCo-like tasks. Note the discussion of what makes the learning stable. Compare with SAC, which replaces the deterministic actor with a stochastic one and adds an entropy term.`,
+    quiz: [
+      {
+        prompt: 'Why can DQN not be applied directly to continuous action spaces?',
+        options: [
+          'Because it needs images',
+          'Because it requires maximising $Q(s,a)$ over actions at every step, which is an expensive optimisation when actions are continuous',
+          'Because it uses a replay buffer',
+          'Because it has no critic',
+        ],
+        correct: 1,
+        explanation: `With a finite set of actions the maximum is just a lookup. With continuous actions DDPG learns an actor that outputs the maximiser directly.`,
+      },
+      {
+        prompt: 'How is the actor updated in DDPG?',
+        options: [
+          'By supervised learning on expert actions',
+          'By following the gradient of the critic with respect to the action, backpropagated through the actor',
+          'By random search',
+          'By copying the target network',
+        ],
+        correct: 1,
+        explanation: `The deterministic policy gradient theorem gives $\\nabla_\\theta J = \\mathbb E[\\nabla_a Q(s, a)|_{a = \\mu(s)}\\nabla_\\theta \\mu(s)]$: improve the action in the direction where the critic says the value increases.`,
+      },
+      {
+        prompt: 'What are "soft" target-network updates?',
+        options: [
+          'Copying the weights every 10,000 steps',
+          'Moving the target weights a small fraction $\\tau$ towards the online weights at every step',
+          'Updating only the first layer',
+          'Using a lower learning rate for the actor',
+        ],
+        correct: 1,
+        explanation: `$\\theta' \\leftarrow \\tau\\theta + (1 - \\tau)\\theta'$ with $\\tau = 0.001$ makes the targets change slowly, which stabilises the bootstrapped Q-learning updates.`,
+      },
+      {
+        prompt: 'How does DDPG explore, given that its policy is deterministic?',
+        options: [
+          'It does not explore',
+          'It adds noise to the actions during training, for example from an Ornstein–Uhlenbeck process',
+          'It restarts the environment at random',
+          'It uses an $\\varepsilon$-greedy rule on a discrete grid',
+        ],
+        correct: 1,
+        explanation: `The behaviour policy is $\\mu(s) + \\mathcal N$. Temporally correlated noise suits physical control tasks with inertia, where independent noise would average out.`,
+      },
+      {
+        prompt: 'Which later algorithm kept DDPG\'s structure but fixed its overestimation with twin critics and delayed policy updates?',
+        options: ['TD3', 'A3C', 'REINFORCE', 'DQN'],
+        correct: 0,
+        explanation: `TD3 (Twin Delayed DDPG) uses two critics and the minimum of their estimates, delays the actor update and smooths the target actions.`,
+      },
+    ],
+  },
+  {
+    id: 'silver-2016',
+    title: 'Mastering the Game of Go with Deep Neural Networks and Tree Search',
+    authors: 'D. Silver, A. Huang, C. J. Maddison, A. Guez, L. Sifre, G. van den Driessche, J. Schrittwieser, I. Antonoglou, V. Panneershelvam, M. Lanctot, S. Dieleman, D. Grewe, J. Nham, N. Kalchbrenner, I. Sutskever, T. Lillicrap, M. Leach, K. Kavukcuoglu, T. Graepel, D. Hassabis',
+    year: 2016,
+    venue: 'Nature, 529, 484–489',
+    url: 'https://www.nature.com/articles/nature16961',
+    field: 'Artificial intelligence',
+    topics: ['Reinforcement learning', 'Games', 'Search'],
+    readingMinutes: 40,
+    summary: `Go has about $250^{150}$ possible games, too many for exhaustive search, and positions are hard to evaluate. **AlphaGo** combines deep neural networks with **Monte Carlo tree search (MCTS)**. A **policy network** is first trained by supervised learning to predict the moves of strong human players (about 30 million positions from the KGS server) and then improved by **reinforcement learning from self-play**. A **value network** is trained on the outcomes of self-play games to predict the winner from a position.
+
+In the search, the policy network narrows the breadth (it suggests promising moves) and the value network reduces the depth (it evaluates positions without playing to the end), together with fast rollouts. The program won 99.8% of its games against other Go programs and **defeated the European champion Fan Hui 5–0**, the first time a computer program beat a professional Go player on a full board without handicap.`,
+    whyItMatters: `AlphaGo showed that combining learning and search could master a game thought to be a decade away, and its match against Lee Sedol in 2016 (won 4–1) became a landmark of the public understanding of AI. It led to AlphaGo Zero and AlphaZero, which dropped human data, and to the use of learned guidance for search in other domains.`,
+    keyIdeas: [
+      'Policy network: supervised from expert games, then improved by self-play reinforcement learning',
+      'Value network: predicts the winner from a position, trained on self-play games',
+      'MCTS combines both: the policy guides which moves to expand, the value evaluates leaves',
+      'Self-play generates a large new data set of positions with outcomes',
+      '99.8% win rate against other programs, and 5–0 against the European champion',
+    ],
+    readingGuide: `Read the main text (6 pages) first, including Figure 1 (training pipeline) and Figure 3 (MCTS). The Methods section holds the details of the networks, the training procedure and the search. For the sequel, read the AlphaGo Zero and AlphaZero papers.`,
+    quiz: [
+      {
+        prompt: 'What is the role of the policy network in AlphaGo?',
+        options: [
+          'To estimate who is winning',
+          'To propose a probability distribution over moves, which narrows the breadth of the search',
+          'To count the territory',
+          'To generate the opening book',
+        ],
+        correct: 1,
+        explanation: `Of the roughly 250 legal moves, only a few are plausible; the policy network, trained on expert play and then self-play, concentrates the search on them.`,
+      },
+      {
+        prompt: 'What does the value network do?',
+        options: [
+          'Predicts the outcome of the game from a position, reducing the depth of the search',
+          'Chooses the next move directly',
+          'Stores the game records',
+          'Detects illegal moves',
+        ],
+        correct: 0,
+        explanation: `Instead of simulating a game to the end from every leaf, the search uses the value network's estimate (combined with fast rollouts) to evaluate positions.`,
+      },
+      {
+        prompt: 'How was the policy network improved beyond imitation of human players?',
+        options: [
+          'By adding more human games',
+          'By reinforcement learning (policy gradient) from games of self-play against earlier versions of itself',
+          'By hand-coding strategies',
+          'By brute-force search',
+        ],
+        correct: 1,
+        explanation: `The RL stage optimised for winning rather than for matching human moves, and the resulting games provided the data on which the value network was trained.`,
+      },
+      {
+        prompt: 'What is Monte Carlo tree search?',
+        options: [
+          'Exhaustive minimax search',
+          'A search that builds a tree selectively, using simulated games or evaluations to estimate the value of moves and directing more simulations to the promising ones',
+          'A random choice of moves',
+          'A database of positions',
+        ],
+        correct: 1,
+        explanation: `At each iteration it selects a path down the tree using a rule that balances exploitation (high value) and exploration (low visit count, high prior), expands a leaf, evaluates it, and backs the value up.`,
+      },
+      {
+        prompt: 'What milestone did the paper report against a human professional?',
+        options: [
+          'A draw with Lee Sedol',
+          'A 5–0 win against the European champion Fan Hui, the first win of a program against a professional on a full-sized board',
+          'A loss against Fan Hui',
+          'No human games were played',
+        ],
+        correct: 1,
+        explanation: `The match was played in October 2015 and published in January 2016, before the March 2016 match against Lee Sedol.`,
+      },
+    ],
+  },
+  {
+    id: 'silver-2018',
+    title: 'A General Reinforcement Learning Algorithm that Masters Chess, Shogi, and Go Through Self-Play',
+    authors: 'D. Silver, T. Hubert, J. Schrittwieser, I. Antonoglou, M. Lai, A. Guez, M. Lanctot, L. Sifre, D. Kumaran, T. Graepel, T. Lillicrap, K. Simonyan, D. Hassabis',
+    year: 2018,
+    venue: 'Science, 362(6419), 1140–1144',
+    url: 'https://www.science.org/doi/10.1126/science.aar6404',
+    field: 'Artificial intelligence',
+    topics: ['Reinforcement learning', 'Games', 'Search'],
+    readingMinutes: 30,
+    summary: `The strongest chess and shogi programs of the time (Stockfish, Elmo) relied on handcrafted evaluation functions and domain-specific search enhancements, refined over decades. **AlphaZero** replaces all this with a **single algorithm** that is told nothing but the rules of the game. It learns from **self-play**.
+
+A deep neural network $f_\\theta(s) = (\\mathbf p, v)$ gives, for a position, a vector of move probabilities and a value estimate. At each move AlphaZero runs **Monte Carlo tree search** guided by the network; the visit counts of the search give an improved policy, and the final result of the game gives the training target for the value. The network is trained to match the search's policy and the game outcome, and then used to produce stronger self-play games, a loop of **policy iteration**. After hours (chess and shogi) or days (Go) of training on thousands of TPUs, the same algorithm and architecture exceeded the best programs in chess, shogi and Go, searching tens of thousands of positions per second in chess, against tens of millions for Stockfish.`,
+    whyItMatters: `AlphaZero showed that superhuman play can arise from pure self-play without human knowledge, and its style of play surprised grandmasters. The idea of using search as a policy-improvement operator inside a learning loop shaped MuZero, which also learns the rules, and AlphaTensor and other systems that apply the recipe outside games.`,
+    keyIdeas: [
+      'A single network outputs policy and value; no handcrafted evaluation or domain knowledge beyond the rules',
+      'MCTS uses the network to guide the search; visit counts give an improved policy target',
+      'The self-play game outcome is the target for the value head',
+      'Same algorithm and hyperparameters for chess, shogi and Go',
+      'Far fewer positions are searched per second than by alpha–beta engines, but each is evaluated much more intelligently',
+    ],
+    readingGuide: `Read the main text (about 5 pages), concentrating on how the search and the network interact, and on the comparison with the traditional engines. The supplementary material contains the full description of the algorithm and its hyperparameters. The earlier AlphaGo paper of this programme is a good preparation.`,
+    quiz: [
+      {
+        prompt: 'What knowledge is AlphaZero given about each game?',
+        options: [
+          'Opening books and endgame tables',
+          'Only the rules',
+          'A handcrafted evaluation function',
+          'Records of grandmaster games',
+        ],
+        correct: 1,
+        explanation: `Its knowledge of tactics and strategy comes entirely from self-play reinforcement learning; the rules are used to generate legal moves and to detect the end of the game.`,
+      },
+      {
+        prompt: 'What are the training targets of the network?',
+        options: [
+          'The moves of human experts',
+          'The visit-count distribution of the MCTS (for the policy) and the result of the self-play game (for the value)',
+          'The material balance',
+          'The depth of the search',
+        ],
+        correct: 1,
+        explanation: `The search, guided by the current network, produces better move probabilities than the raw network output; training the network to imitate it improves the policy: search acts as a policy-improvement operator.`,
+      },
+      {
+        prompt: 'How does the way AlphaZero searches differ from that of a traditional engine like Stockfish?',
+        options: [
+          'It searches many more positions per second',
+          'It searches far fewer positions, selectively, using the network to focus on promising lines, instead of alpha–beta search with handcrafted heuristics',
+          'It does not search',
+          'It searches only the first move',
+        ],
+        correct: 1,
+        explanation: `AlphaZero evaluated roughly 80 thousand positions per second in chess against about 70 million for Stockfish, compensating with much better selectivity and evaluation.`,
+      },
+      {
+        prompt: 'In what sense is the training loop a form of policy iteration?',
+        options: [
+          'It alternates between evaluating a policy (via the value learned from self-play outcomes) and improving it (via the MCTS, which gives a better policy than the network alone)',
+          'It never changes the policy',
+          'It uses only supervised learning',
+          'It sorts the positions',
+        ],
+        correct: 0,
+        explanation: `The improved search policy is distilled back into the network, which then makes the next search stronger, in a self-reinforcing cycle.`,
+      },
+      {
+        prompt: 'What was the significance of using the same algorithm for chess, shogi and Go?',
+        options: [
+          'It showed that the approach is general and not tuned to one game',
+          'It proved that all games are equivalent',
+          'It made the games faster to play',
+          'It reduced the size of the networks',
+        ],
+        correct: 0,
+        explanation: `The same architecture and hyperparameters, with only the rules changed, reached superhuman level in all three games, in contrast with decades of game-specific engineering.`,
+      },
+    ],
+  },
+  {
+    id: 'christiano-2017',
+    title: 'Deep Reinforcement Learning from Human Preferences',
+    authors: 'P. F. Christiano, J. Leike, T. B. Brown, M. Martic, S. Legg, D. Amodei',
+    year: 2017,
+    venue: 'Advances in Neural Information Processing Systems 30 (NeurIPS); arXiv:1706.03741',
+    url: 'https://arxiv.org/abs/1706.03741',
+    field: 'Machine learning',
+    topics: ['Reinforcement learning', 'Alignment', 'Safety'],
+    readingMinutes: 35,
+    summary: `Many tasks have no easily programmed reward function, and a badly specified reward leads to unintended behaviour. The paper proposes to learn the reward from **human preferences between pairs of short trajectory segments** (clips of one to two seconds). A person is shown two clips and says which one they prefer; the answers are used to train a **reward model** $\\hat r(o, a)$ such that the probability of preferring segment 1 is a logistic (Bradley–Terry) function of the difference in the summed predicted rewards.
+
+The agent is trained with a standard deep-RL algorithm (A2C or TRPO) on the learned reward, while new queries are chosen continuously, with the segments for which an ensemble of reward models disagrees most. The system solves Atari games and simulated robotics tasks with feedback on **less than 1% of the agent's interactions**, and learns novel behaviours such as a simulated robot performing a backflip, which would be hard to specify by hand, with about an hour of human time.`,
+    whyItMatters: `This is the ancestor of **RLHF** for language models: the reward model trained from pairwise human comparisons and the policy optimised against it are the pipeline of InstructGPT, ChatGPT and Claude. It also gave a first practical approach to the alignment problem of specifying what we want.`,
+    keyIdeas: [
+      'Learn a reward model from human comparisons of pairs of trajectory segments',
+      'Preference probability modelled as a softmax of the segment returns under the reward model (Bradley–Terry)',
+      'Train the agent with deep RL on the learned reward while continuing to collect feedback',
+      'Query selection with an ensemble of reward models to ask about the most uncertain comparisons',
+      'Feedback on a tiny fraction of the interactions suffices; novel behaviours can be taught without a reward function',
+    ],
+    readingGuide: `Read Sections 1 and 2 for the framework and the preference model, then the experiments on Atari and the simulated robots (including the backflip). Section 3 discusses the ablations and the effect of imperfect human feedback. Compare with the InstructGPT paper in this programme.`,
+    quiz: [
+      {
+        prompt: 'What kind of feedback does the human provide?',
+        options: [
+          'Numerical rewards at each step',
+          'A choice of which of two short clips of behaviour they prefer',
+          'Demonstrations of the whole task',
+          'Written descriptions of the goal',
+        ],
+        correct: 1,
+        explanation: `Comparisons are easier and more reliable for people than assigning absolute scores, and do not require the human to be able to perform the task.`,
+      },
+      {
+        prompt: 'How is the reward model trained?',
+        options: [
+          'By regression on the true reward',
+          'With a loss that makes the probability of preferring a segment a softmax (Bradley–Terry) of the sums of the predicted rewards, fitted to the human choices',
+          'By clustering',
+          'By imitation learning',
+        ],
+        correct: 1,
+        explanation: `If the predicted return of segment 1 is much larger than that of segment 2, the model predicts a strong preference for 1; the cross-entropy against the human labels trains $\\hat r$.`,
+      },
+      {
+        prompt: 'How much human feedback was needed in the experiments?',
+        options: [
+          'Feedback on every step',
+          'Feedback on less than 1% of the agent\'s interactions with the environment',
+          'A million hours',
+          'None',
+        ],
+        correct: 1,
+        explanation: `The reward model generalises across the many similar states the agent visits, so a few hundred to a few thousand comparisons are enough for the tasks considered.`,
+      },
+      {
+        prompt: 'Which behaviour was learned that would be hard to describe with a hand-written reward?',
+        options: [
+          'Balancing a pole',
+          'A simulated robot performing a backflip, taught with about an hour of human feedback',
+          'Playing chess',
+          'Translating sentences',
+        ],
+        correct: 1,
+        explanation: `Writing a reward for "do a backflip" is difficult, but a human can easily recognise which of two clips looks more like one.`,
+      },
+      {
+        prompt: 'Which later technology is the direct descendant of this approach?',
+        options: [
+          'Reinforcement learning from human feedback (RLHF) used to fine-tune language models',
+          'Convolutional networks',
+          'Gradient boosting',
+          'Q-learning',
+        ],
+        correct: 0,
+        explanation: `RLHF trains a reward model on human comparisons of model outputs and then optimises the language model against it with PPO, the same two-stage structure.`,
+      },
+    ],
+  },
+];

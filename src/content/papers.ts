@@ -2,6 +2,7 @@ import type { Paper } from '../types';
 import { withRlWeek } from './schedule';
 import { rlPapers } from './rl-papers';
 import { novPapers } from './nov-papers';
+import { winterPapers } from './win-papers';
 
 const regularPapers: Paper[] = [
   {
@@ -1622,4 +1623,4 @@ He shows that, under assumptions plausible for many fields, the PPV falls below 
 ];
 
 /** Regular programme with the RL week (31 Oct – 6 Nov) slotted in after the first five days. */
-export const papers: Paper[] = withRlWeek([...regularPapers, ...novPapers], rlPapers);
+export const papers: Paper[] = [...withRlWeek([...regularPapers, ...novPapers], rlPapers), ...winterPapers];

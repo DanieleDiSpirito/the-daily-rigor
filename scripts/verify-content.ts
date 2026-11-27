@@ -8,6 +8,7 @@ import { renderRich } from '../src/components/Rich';
 import { computeStats, currentStreak, DIFFICULTY_WEIGHT } from '../src/lib/scoring';
 import { readFileSync } from 'node:fs';
 import { buildCatalogSql } from './catalog-sql';
+import { winterMc, winterBrute, winterLayoutChecks } from './winter-checks';
 import { dailyId } from '../src/lib/daily';
 import type { ProgressState } from '../src/lib/progress';
 import type { SectionId } from '../src/types';
@@ -215,6 +216,19 @@ for (let it = 0; it < 300; it++) {
     if (!same(ref('palindrome-count', `${s}\n`), String(c))) fail(`palindromes ${s}`); }
 }
 
+// The winter stretch: the themed days are on their dates, and the three pools reach 10 January 2027 without a repeat.
+winterLayoutChecks(dailyId, fail);
+for (const [name, list] of [['math', mathPuzzles], ['code', codingProblems], ['papers', papers]] as const) if (list.length !== 77) fail(`${name} pool has ${list.length} items, expected 77 (days 0 to 76)`);
+
+// ---- Winter problems: brute-force checks on small random inputs ----
+for (const [id, gen] of Object.entries(winterBrute)) {
+  if (!byId[id]) { fail(`winter check for unknown problem ${id}`); continue; }
+  for (let it = 0; it < 300; it++) {
+    const [input, expected] = gen(r);
+    if (!same(byId[id].reference(input), expected)) { fail(`${id}: ${JSON.stringify(input)} expected ${expected}, got ${byId[id].reference(input)}`); break; }
+  }
+}
+
 // Monte Carlo / exact checks of puzzle answers.
 const N = 400_000;
 const mc: Record<string, () => number> = {
@@ -270,7 +284,7 @@ const mc: Record<string, () => number> = {
     return Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v) : v; },
 };
 for (const p of mathPuzzles) {
-  const f = mc[p.id];
+  const f = mc[p.id] ?? winterMc[p.id];
   if (!f) { fail(`no check for ${p.id}`); continue; }
   const v = f();
   const rlExact = ['two-state-chain', 'sarsa-vs-q', 'discounted-walk', 'importance-sampling-variance'].includes(p.id);

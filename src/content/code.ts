@@ -3,6 +3,7 @@ import { rng, tokens } from '../lib/rng';
 import { withRlWeek } from './schedule';
 import { rlCodingProblems } from './rl-code';
 import { novProblems } from './nov-code';
+import { winterCode } from './win-code';
 
 const T = (input: string): TestCase => ({ input });
 
@@ -1033,4 +1034,4 @@ const regularProblems: CodingProblem[] = [
 ];
 
 /** Regular programme with the RL week (31 Oct – 6 Nov) slotted in after the first five days. */
-export const codingProblems: CodingProblem[] = withRlWeek(regularProblems, rlCodingProblems);
+export const codingProblems: CodingProblem[] = [...withRlWeek(regularProblems, rlCodingProblems), ...winterCode];

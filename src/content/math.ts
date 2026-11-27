@@ -2,6 +2,10 @@ import type { MathPuzzle } from '../types';
 import { withRlWeek } from './schedule';
 import { rlMathPuzzles } from './rl-math';
 import { novMathPuzzles } from './nov-math';
+import { assembleWinter } from './winter';
+import { winFreeMath } from './win-math';
+import { winFreeMath2 } from './win-math2';
+import { winRl1Math, winSwercMath, winRl2Math } from './win-math-themed';
 
 const regularPuzzles: MathPuzzle[] = [
   {
@@ -462,4 +466,7 @@ Since $\\sum (-1)^k/k! \\to 1/e$, the fraction of permutations that are derangem
 ];
 
 /** Regular programme with the RL week (31 Oct – 6 Nov) slotted in after the first five days. */
-export const mathPuzzles: MathPuzzle[] = withRlWeek([...regularPuzzles, ...novMathPuzzles], rlMathPuzzles);
+export const mathPuzzles: MathPuzzle[] = [
+  ...withRlWeek([...regularPuzzles, ...novMathPuzzles], rlMathPuzzles),
+  ...assembleWinter([...winFreeMath, ...winFreeMath2], winRl1Math, winSwercMath, winRl2Math),
+];

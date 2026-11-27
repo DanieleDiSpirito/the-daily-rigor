@@ -34,7 +34,7 @@ Every day brings three short challenges for the scientifically minded: a puzzle 
 | **II · Algorithm** | A Codeforces-style task: statement, examples, input/output spec, hidden tests including maximal inputs, and an editorial | Run in a Web Worker (JavaScript) or on the C++ judge, with verdicts AC / WA / TLE / RE / CE |
 | **III · Paper** | A landmark but readable paper (Transformers, scaling laws, RLHF, Q-learning, PPO, …) with summary, key ideas, a reading guide and a five-question quiz | Quiz with explanations; your first submission is recorded |
 
-The library holds **36 items per section** (36 puzzles, 36 algorithm problems, 36 papers), enough for every day up to 30 November 2026 without a repeat, with category tags on every item. Papers lean towards machine learning and LLMs, but also include classics such as Turing's *Computing Machinery and Intelligence*, Diffie–Hellman, PageRank, Shannon's information theory and Lamport's logical clocks.
+The library holds **77 items per section** (77 puzzles, 77 algorithm problems, 77 papers), enough for every day up to 10 January 2027 without a repeat, with category tags on every item. Papers lean towards machine learning and LLMs, but also include classics such as Turing's *Computing Machinery and Intelligence*, Diffie–Hellman, PageRank, Shannon's information theory and Lamport's logical clocks.
 
 ### Features
 
@@ -85,7 +85,7 @@ Every column can be sorted; clicking a player shows what they have solved in eac
 ## How it works
 
 ### The daily schedule
-The days are numbered from **26 October 2026**. Day *d* shows the *d*-th item of each pool, so nothing repeats until a pool is exhausted. A themed week (the seven reinforcement-learning challenges of 31 October – 6 November) was slotted into the pools without deleting anything: the regular programme resumed exactly where it had left off, only shifted by seven days. The archive follows the same order, so future items are never exposed.
+The days are numbered from **26 October 2026**. Day *d* shows the *d*-th item of each pool, so nothing repeats until a pool is exhausted. Themed stretches are slotted in at fixed dates (reinforcement learning on 31 October – 6 November, 12 – 16 December and 27 – 30 December, and contest essentials on 17 – 19 December, the days before the SWERC) without deleting anything: the regular programme resumes where it had left off. A few ordinary days revisit an earlier problem with a twist. The archive follows the same order, so future items are never exposed.
 
 **The server decides what day it is.** The app asks the server for the time at start-up, then counts with the browser's monotonic timer, which does not move when the system clock is changed. The server also announces the time zone in which the day changes (Europe/Rome), so every visitor switches to the next edition at the same instant. If the server cannot be reached, the app falls back to the device's clock.
 
