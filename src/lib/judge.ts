@@ -186,10 +186,19 @@ async function judgeCpp(
   const results: TestResult[] = [];
   let maxTimeMs = 0, tles = 0;
   type Run = { status: 'ok' | 'tle' | 're'; stdout: string; timeMs: number; message?: string };
-  const CHUNK = 8; // tests per request: one round trip per chunk instead of per test
-  outer: for (let start = 0; start < inputs.length; start += CHUNK) {
+  // Tests are sent in groups (one round trip per group instead of per test), at most 8 tests and about 4 MB of input per request:
+  // the server refuses bodies over 16 MB, and a group of large tests used to exceed that.
+  const groups: [number, number][] = [];
+  for (let start = 0, i = 0, bytes = 0; i <= inputs.length; i++) {
+    if (i === inputs.length || (i > start && (i - start >= 8 || bytes + inputs[i].length > 4_000_000))) {
+      if (i > start) groups.push([start, i]);
+      start = i; bytes = 0;
+    }
+    if (i < inputs.length) bytes += inputs[i].length;
+  }
+  outer: for (const [start, end] of groups) {
     onProgress?.(start, inputs.length);
-    const chunk = inputs.slice(start, start + CHUNK);
+    const chunk = inputs.slice(start, end);
     let runs: Run[];
     try {
       runs = (await post<{ results: Run[] }>('/api/runmany', { id, inputs: chunk, timeLimitMs: problem.timeLimitMs })).results;
