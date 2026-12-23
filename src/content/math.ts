@@ -5,7 +5,8 @@ import { novMathPuzzles } from './nov-math';
 import { assembleWinter } from './winter';
 import { winFreeMath } from './win-math';
 import { winFreeMath2 } from './win-math2';
-import { winRl1Math, winSwercMath, winRl2Math } from './win-math-themed';
+import { winRl1Math, winSwercMath } from './win-math-themed';
+import { googleMath } from './g-math';
 
 const regularPuzzles: MathPuzzle[] = [
   {
@@ -468,5 +469,5 @@ Since $\\sum (-1)^k/k! \\to 1/e$, the fraction of permutations that are derangem
 /** Regular programme with the RL week (31 Oct – 6 Nov) slotted in after the first five days. */
 export const mathPuzzles: MathPuzzle[] = [
   ...withRlWeek([...regularPuzzles, ...novMathPuzzles], rlMathPuzzles),
-  ...assembleWinter([...winFreeMath, ...winFreeMath2], winRl1Math, winSwercMath, winRl2Math),
+  ...assembleWinter([...winFreeMath, ...winFreeMath2].slice(0, 15), winRl1Math, winSwercMath, googleMath),
 ];

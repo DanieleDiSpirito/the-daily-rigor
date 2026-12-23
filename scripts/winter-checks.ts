@@ -183,12 +183,15 @@ Object.assign(winterBrute, {
 export function winterLayoutChecks(dailyId: (s: 'math' | 'code' | 'papers', d: number) => string, fail: (m: string) => void) {
   const day = (month: number, d: number) => Math.round((Date.UTC(2026, month - 1, d) - Date.UTC(2026, 9, 26)) / 86_400_000);
   const expect: [number, number, 'math' | 'code' | 'papers', string][] = [
-    [12, 12, 'code', 'gae-advantages'], [12, 16, 'code', 'dag-policy-value'], [12, 17, 'code', 'convex-hull-area'], [12, 19, 'code', 'bipartite-matching'], [12, 27, 'code', 'greedy-arm-tracker'], [12, 30, 'code', 'top-k-replay'],
-    [12, 12, 'math', 'cycle-policy-evaluation'], [12, 16, 'math', 'dash-or-walk'], [12, 17, 'math', 'last-two-digits-power'], [12, 19, 'math', 'spanning-trees-grid'], [12, 27, 'math', 'return-variance'], [12, 30, 'math', 'one-armed-bandit-three-pulls'],
-    [12, 12, 'papers', 'van-hasselt-2016'], [12, 16, 'papers', 'haarnoja-2018'], [12, 17, 'papers', 'knuth-1977'], [12, 19, 'papers', 'dijkstra-1959'], [12, 27, 'papers', 'lillicrap-2016'], [12, 30, 'papers', 'christiano-2017'],
+    [12, 12, 'code', 'gae-advantages'], [12, 16, 'code', 'dag-policy-value'], [12, 17, 'code', 'convex-hull-area'], [12, 19, 'code', 'bipartite-matching'],
+    [12, 12, 'math', 'cycle-policy-evaluation'], [12, 16, 'math', 'dash-or-walk'], [12, 17, 'math', 'last-two-digits-power'], [12, 19, 'math', 'spanning-trees-grid'],
+    [12, 12, 'papers', 'van-hasselt-2016'], [12, 16, 'papers', 'haarnoja-2018'], [12, 17, 'papers', 'knuth-1977'], [12, 19, 'papers', 'dijkstra-1959'],
     [12, 1, 'code', 'majority-vote'], [12, 1, 'math', 'cask-quaternary'], [12, 1, 'papers', 'cook-1971'],
-    [12, 11, 'code', 'diagonal-paths'], [12, 20, 'code', 'fibonacci-huge'], [12, 26, 'code', 'divisor-count-queries'], [12, 31, 'code', 'subset-sum-count'], [1, 10, 'code', 'scc-count'],
-    [1, 10, 'math', 'draws-to-exceed-one'], [1, 10, 'papers', 'rombach-2022'],
+    [12, 11, 'code', 'diagonal-paths'], [12, 20, 'code', 'fibonacci-huge'], [12, 23, 'code', 'dag-longest-path'], [12, 23, 'math', 'distinct-faces'], [12, 23, 'papers', 'kingma-2013'],
+    // The interview stretch, 24 December – 10 January 2027.
+    [12, 24, 'code', 'meeting-rooms'], [12, 26, 'code', 'prefix-count'], [12, 31, 'code', 'lru-cache'], [1, 3, 'code', 'alien-dictionary'], [1, 10, 'code', 'kth-pair-sum'],
+    [12, 24, 'math', 'night-bridge'], [12, 31, 'math', 'two-jugs'], [1, 4, 'math', 'lost-boarding-pass'], [1, 10, 'math', 'twelve-coins'],
+    [12, 24, 'papers', 'bloom-1970'], [12, 31, 'papers', 'lamport-2001'], [1, 4, 'papers', 'chang-2006'], [1, 10, 'papers', 'corbett-2012'],
   ];
   for (const [m, d, sec, id] of expect) {
     const n = day(m, d) + (m === 1 ? 365 : 0);

@@ -9,6 +9,7 @@ import { computeStats, currentStreak, DIFFICULTY_WEIGHT } from '../src/lib/scori
 import { readFileSync } from 'node:fs';
 import { buildCatalogSql } from './catalog-sql';
 import { winterMc, winterBrute, winterLayoutChecks } from './winter-checks';
+import { googleMc, googleBrute } from './google-checks';
 import { dailyId } from '../src/lib/daily';
 import type { ProgressState } from '../src/lib/progress';
 import type { SectionId } from '../src/types';
@@ -221,8 +222,8 @@ winterLayoutChecks(dailyId, fail);
 for (const [name, list] of [['math', mathPuzzles], ['code', codingProblems], ['papers', papers]] as const) if (list.length !== 77) fail(`${name} pool has ${list.length} items, expected 77 (days 0 to 76)`);
 
 // ---- Winter problems: brute-force checks on small random inputs ----
-for (const [id, gen] of Object.entries(winterBrute)) {
-  if (!byId[id]) { fail(`winter check for unknown problem ${id}`); continue; }
+for (const [id, gen] of Object.entries({ ...winterBrute, ...googleBrute })) {
+  if (!byId[id]) continue; // checks of problems that are no longer scheduled are kept in the scripts but not run
   for (let it = 0; it < 300; it++) {
     const [input, expected] = gen(r);
     if (!same(byId[id].reference(input), expected)) { fail(`${id}: ${JSON.stringify(input)} expected ${expected}, got ${byId[id].reference(input)}`); break; }
@@ -284,7 +285,7 @@ const mc: Record<string, () => number> = {
     return Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v) : v; },
 };
 for (const p of mathPuzzles) {
-  const f = mc[p.id] ?? winterMc[p.id];
+  const f = mc[p.id] ?? winterMc[p.id] ?? googleMc[p.id];
   if (!f) { fail(`no check for ${p.id}`); continue; }
   const v = f();
   const rlExact = ['two-state-chain', 'sarsa-vs-q', 'discounted-walk', 'importance-sampling-variance'].includes(p.id);
